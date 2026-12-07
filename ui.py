@@ -1,0 +1,129 @@
+"""Visual layer for SustainStyle: CSS + small HTML components."""
+import streamlit as st
+
+CSS = """
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+:root{--g9:#124a28;--g7:#1f7a3a;--g5:#2e9d4f;--g2:#bfe8c9;--g1:#e3f4e6;--earth:#8a6a45;--sand:#f6efe0;--ink:#1d2a20;--mut:#5d6b60;--red:#d64535;--amb:#e59a1c}
+html,body,[class*="css"],.stApp{font-family:'Plus Jakarta Sans',system-ui,sans-serif!important;color:var(--ink)}
+.stApp{background:radial-gradient(1200px 500px at 50% -10%,#d9f0dd 0%,transparent 60%),linear-gradient(180deg,#f3efe2 0%,#eef5ea 100%)}
+header[data-testid="stHeader"]{background:transparent}
+#MainMenu,footer{visibility:hidden}
+.block-container{max-width:520px!important;padding:1rem 1rem 4rem!important}
+/* hero */
+.hero{position:relative;overflow:hidden;border-radius:28px;padding:22px 22px 24px;color:#fff;background:linear-gradient(135deg,#1f7a3a 0%,#124a28 100%);box-shadow:0 14px 30px #124a2833}
+.hero:before{content:"";position:absolute;right:-40px;top:-50px;width:190px;height:190px;border-radius:50%;background:#ffffff14}
+.hero:after{content:"";position:absolute;right:30px;bottom:-70px;width:150px;height:150px;border-radius:50%;background:#ffffff10}
+.hero .logo{font-weight:800;font-size:1.55rem;font-style:italic;letter-spacing:-.5px}
+.hero .tag{opacity:.88;font-size:.92rem;margin-top:4px;max-width:78%}
+.hero svg.leaf{position:absolute;right:18px;top:16px;width:64px;height:64px;opacity:.95}
+/* cards */
+.card{background:#fff;border-radius:22px;padding:16px;box-shadow:0 6px 18px #1d2a2010;border:1px solid #e7ede4;margin:12px 0}
+.card.soft{background:var(--g1);border-color:#d3ebd8;box-shadow:none}
+.card.sand{background:var(--sand);border-color:#eadfc6;box-shadow:none}
+.row{display:flex;align-items:center;gap:14px}
+.grow{flex:1;min-width:0}
+.tile{width:62px;height:62px;border-radius:18px;display:grid;place-items:center;font-size:2rem;flex:none;background:linear-gradient(135deg,#f1e6cf,#e2d2ad)}
+.tile.sm{width:52px;height:52px;font-size:1.6rem;border-radius:15px}
+.h{font-weight:800;font-size:1.05rem;letter-spacing:-.2px}
+.mut{color:var(--mut);font-size:.85rem}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:4px 12px;border-radius:99px;font-weight:700;font-size:.8rem;margin:2px 4px 2px 0}
+.pill.green{background:#d9f1de;color:#14532d}.pill.yellow{background:#fdefd2;color:#8a5a06}.pill.red{background:#fde4e0;color:#9c2a1d}.pill.neutral{background:var(--g1);color:var(--g9)}.pill.grey{background:#eceee9;color:#4b574d}
+/* bars */
+.bar{margin:11px 0}
+.bar .top{display:flex;justify-content:space-between;font-weight:700;font-size:.9rem;margin-bottom:5px}
+.track{height:12px;background:#e6ebe3;border-radius:99px;overflow:hidden}
+.fill{height:100%;border-radius:99px}
+.fill.green{background:linear-gradient(90deg,#46bb68,#2e9d4f)}.fill.yellow{background:linear-gradient(90deg,#f2b640,#e59a1c)}.fill.red{background:linear-gradient(90deg,#ec6a58,#d64535)}.fill.white{background:linear-gradient(90deg,#d7f5de,#ffffff)}
+/* score */
+.score{display:flex;align-items:center;gap:16px}
+.ringwrap{position:relative;width:132px;height:132px;flex:none}
+.ringwrap .num{position:absolute;inset:0;display:grid;place-items:center;text-align:center;line-height:1}
+.ringwrap .num b{font-size:2.3rem;font-weight:800}.ringwrap .num span{font-size:.75rem;color:var(--mut)}
+.grade{font-size:4rem;font-weight:800;line-height:.9}
+.grade.green{color:var(--g5)}.grade.yellow{color:var(--amb)}.grade.red{color:var(--red)}
+.light{background:#1d2a20;border-radius:18px;padding:9px;display:grid;gap:7px;margin-left:auto}
+.light i{width:22px;height:22px;border-radius:50%;display:block;background:#33403a}
+.light i.on.red{background:#ff5a47;box-shadow:0 0 14px #ff5a47}.light i.on.yellow{background:#ffc247;box-shadow:0 0 14px #ffc247}.light i.on.green{background:#4ce07a;box-shadow:0 0 14px #4ce07a}
+/* points hero */
+.pts{border-radius:26px;padding:20px;color:#fff;background:linear-gradient(135deg,#2e9d4f,#124a28);box-shadow:0 14px 30px #124a2833;position:relative;overflow:hidden}
+.pts:before{content:"🌿";position:absolute;right:14px;top:6px;font-size:5.4rem;opacity:.16}
+.pts .big{font-size:3.4rem;font-weight:800;line-height:1}
+.pts .lv{display:flex;justify-content:space-between;font-size:.85rem;opacity:.92;margin:12px 0 6px}
+.streak{display:inline-flex;gap:6px;align-items:center;background:#fff2;border-radius:99px;padding:5px 12px;font-weight:700;font-size:.85rem;margin-top:10px}
+/* badges */
+.badges{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.badge{text-align:center;font-size:.76rem;font-weight:700}
+.badge .ic{width:100%;height:78px;border-radius:22px;display:grid;place-items:center;font-size:2rem;margin-bottom:6px;background:linear-gradient(135deg,#d9f1de,#b5e3c2);box-shadow:0 4px 10px #2e9d4f22}
+.badge.lock .ic{background:#ecece8;filter:grayscale(1);opacity:.5;box-shadow:none}
+.act{display:flex;gap:12px;align-items:center;padding:11px 14px;border-radius:16px;background:#fff;border:1px solid #e7ede4;margin:7px 0;font-weight:600;font-size:.9rem}
+.act b{margin-left:auto;color:var(--g7)}.act b.neg{color:var(--red)}
+.sec{font-weight:800;font-size:1.05rem;margin:22px 0 6px;letter-spacing:-.2px}
+/* scan hero graphic */
+.scanbox{position:relative;margin:14px auto 6px;width:210px;height:210px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 35% 30%,#46bb68,#1f7a3a);box-shadow:0 0 0 14px #e3f4e6,0 0 0 28px #f1faf2}
+.scanbox svg{width:92px;height:92px}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:34px 0 8px}
+.step{background:#fff;border-radius:18px;padding:12px 6px;text-align:center;font-size:.78rem;font-weight:700;border:1px solid #e7ede4}.step i{display:block;font-style:normal;font-size:1.5rem;margin-bottom:4px}
+/* streamlit widgets */
+.stButton>button{border-radius:16px;font-weight:800;padding:.7rem 1rem;border:1.5px solid #cfe0d1;background:#fff;color:var(--ink);transition:.15s}
+.stButton>button:hover{border-color:var(--g5);color:var(--g7);transform:translateY(-1px)}
+.stButton>button[kind="primary"]{background:linear-gradient(135deg,#2e9d4f,#1f7a3a);color:#fff;border:0;box-shadow:0 8px 18px #1f7a3a44}
+.stButton>button[kind="primary"]:hover{color:#fff;filter:brightness(1.06)}
+.stButton>button:disabled{opacity:.45}
+div[role="radiogroup"]{gap:6px!important;flex-wrap:wrap}
+[data-testid="stRadioOption"]{background:#fff;border:1.5px solid #dbe6d9;border-radius:99px;padding:6px 14px!important;margin:0!important;cursor:pointer}
+[data-testid="stRadioOption"]>div>div:first-child{display:none!important}
+[data-testid="stRadioOption"][data-selected="true"]{background:linear-gradient(135deg,#2e9d4f,#1f7a3a);border-color:transparent;box-shadow:0 6px 14px #1f7a3a44}
+[data-testid="stRadioOption"][data-selected="true"] p{color:#fff!important}
+[data-testid="stRadioOption"] p{font-size:.85rem!important;font-weight:700}
+[data-testid="stToolbar"],[data-testid="stAppDeployButton"],.stAppDeployButton,[data-testid="stDecoration"]{display:none!important}
+[data-testid="stExpander"]{border-radius:18px!important;border:1px solid #e3ebe0!important;background:#fff}
+[data-testid="stCameraInput"],[data-testid="stFileUploader"] section{border-radius:20px}
+[data-testid="stForm"]{border-radius:22px;border:1px solid #e3ebe0;background:#fff}
+[data-testid="stAlert"]{border-radius:16px}
+</style>
+"""
+
+LEAF = '<svg class="leaf" viewBox="0 0 64 64" fill="none"><path d="M10 54C10 28 28 10 54 10c0 26-18 44-44 44z" fill="#ffffff" opacity=".95"/><path d="M10 54C22 40 32 30 46 18" stroke="#1f7a3a" stroke-width="3" stroke-linecap="round"/></svg>'
+SCANNER = ('<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round">'
+           '<path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/>'
+           '<path d="M7 9v6M10 9v6M13 9v6M16 9v6" stroke-width="1.5"/></svg>')
+ICON = {"T-shirt": "👕", "Jeans": "👖", "Hoodie": "🧥", "Shirt": "👔"}
+
+def inject():
+    st.markdown(CSS, unsafe_allow_html=True)
+
+def html(s):
+    st.markdown(s.replace("\n", ""), unsafe_allow_html=True)
+
+def hero():
+    html(f'<div class="hero">{LEAF}<div class="logo">SustainStyle</div>'
+         '<div class="tag">Know what you wear. Choose greener. Earn points.</div></div>')
+
+def tone(v):
+    return "green" if v >= 60 else "yellow" if v >= 40 else "red"
+
+def bar(label, v, right=None):
+    html(bar_html(label, v, right))
+
+def bar_html(label, v, right=None, color=None):
+    return (f'<div class="bar"><div class="top"><span>{label}</span><span>{right or str(v)+"/100"}</span></div>'
+         f'<div class="track"><div class="fill {color or tone(v)}" style="width:{v}%"></div></div></div>')
+
+def ring(v, light):
+    col = {"green": "#2e9d4f", "yellow": "#e59a1c", "red": "#d64535"}[light]
+    c = 2 * 3.14159 * 54
+    return (f'<div class="ringwrap"><svg width="132" height="132" viewBox="0 0 132 132">'
+            f'<circle cx="66" cy="66" r="54" fill="none" stroke="#e6ebe3" stroke-width="13"/>'
+            f'<circle cx="66" cy="66" r="54" fill="none" stroke="{col}" stroke-width="13" stroke-linecap="round" '
+            f'stroke-dasharray="{c:.1f}" stroke-dashoffset="{c*(1-v/100):.1f}" transform="rotate(-90 66 66)"/></svg>'
+            f'<div class="num"><div><b>{v}</b><br><span>/ 100</span></div></div></div>')
+
+def traffic(light):
+    return ('<div class="light">' + "".join(f'<i class="{c} {"on" if c==light else ""}"></i>' for c in ("red", "yellow", "green")) + '</div>')
+
+def item_card(it, extra=""):
+    comp = " · ".join(f"{int(p)}% {f}" for f, p in it["composition"].items())
+    tag = '<span class="pill neutral">♻️ Pre-loved</span>' if it["condition"] == "pre-loved" else ""
+    html(f'<div class="card"><div class="row"><div class="tile">{ICON.get(it["category"], "👚")}</div>'
+         f'<div class="grow"><div class="h">{it["name"]}</div><div class="mut">Rs {it["price"]} · {comp}</div>{tag}</div></div>{extra}</div>')
