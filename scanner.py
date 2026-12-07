@@ -30,7 +30,11 @@ def decode(img: Image.Image, min_votes: int = 2):
     """Return (code, format_name) only if >= min_votes independent preprocessing variants agree
     on the same checksum-valid code. Returns None otherwise (never guesses)."""
     from collections import Counter
-    img = ImageOps.exif_transpose(img).convert("RGB")
+    try:
+        img = ImageOps.exif_transpose(img)
+    except Exception:
+        pass
+    img = img.convert("RGB")
     gray = cv2.cvtColor(np.array(img), cv2.COLOR_RGB2GRAY)
     votes, fmt = Counter(), {}
     for g in _variants(gray):

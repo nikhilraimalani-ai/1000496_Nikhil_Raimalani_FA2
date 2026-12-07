@@ -73,7 +73,12 @@ if S.page == "Scan":
     if mode in ("Camera", "Upload photo"):
         f = st.camera_input("Scan barcode") if mode == "Camera" else st.file_uploader("Photo of the barcode", type=["png", "jpg", "jpeg", "webp"])
         if f is not None:
-            res = decode(Image.open(f))
+            try:
+                img = Image.open(io.BytesIO(f.getvalue()))
+                img.load()
+                res = decode(img)
+            except Exception:
+                res = None
             if res:
                 S.pending = res[0]
             else:
