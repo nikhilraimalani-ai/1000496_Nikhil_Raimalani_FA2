@@ -40,7 +40,7 @@ def _fibre(word, suffix=False):
 def parse(lines):
     """Return dict(comp, origin, certs, care, found) from OCR'd or typed label text."""
     text = " \n".join(lines)
-    flat = re.sub(r"[^A-Z0-9%°\n]", "", text.upper().replace("O%", "0%"))
+    flat = re.sub(r"[^A-Z0-9%°\n]", "", text.upper().replace("O%", "0%").replace("℃", "°C").replace("º", "°").replace("˚", "°"))
     comp = {}
     for line in flat.split("\n"):
         if re.match(r"^[A-Z]{3,}\d{1,3}%", line):                     # COTTON80%POLYESTER20%
@@ -72,7 +72,8 @@ def parse(lines):
     if "DRYCLEAN" in up and "DONOTDRYCLEAN" not in up:
         care = "Dry clean"
     else:
-        t = re.search(r"([0-9][0-9O])°C", up) or re.search(r"([0-9][0-9O])C", up)
+        t = (re.search(r"([0-9][0-9O])°C", up) or re.search(r"([0-9][0-9O])C", up)
+             or re.search(r"WASH(?:AT)?([0-9][0-9O])", up))
         temp = int(t.group(1).replace("O", "0")) if t else None
         tumble = "TUMBLEDRY" in up and "DONOTTUMBLE" not in up and "NOTUMBLE" not in up
         if temp:
