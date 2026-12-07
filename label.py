@@ -72,8 +72,8 @@ def parse(lines):
     if "DRYCLEAN" in up and "DONOTDRYCLEAN" not in up:
         care = "Dry clean"
     else:
-        t = re.search(r"(\d{2})°?C", up)
-        temp = int(t.group(1)) if t else None
+        t = re.search(r"([0-9O]{2})°C", up) or re.search(r"(\d{2})C", up)
+        temp = int(t.group(1).replace("O", "0")) if t else None
         tumble = "TUMBLEDRY" in up and "DONOTTUMBLE" not in up and "NOTUMBLE" not in up
         if temp:
             care = ("Warm wash, tumble dry" if tumble else "Warm wash, line dry") if temp > 30 else "Cold wash, line dry"
