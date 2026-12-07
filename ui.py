@@ -75,7 +75,8 @@ div[role="radiogroup"]{gap:6px!important;flex-wrap:wrap}
 [data-testid="stRadioOption"]>div>div:first-child{display:none!important}
 [data-testid="stRadioOption"][data-selected="true"]{background:linear-gradient(135deg,#2e9d4f,#1f7a3a);border-color:transparent;box-shadow:0 6px 14px #1f7a3a44}
 [data-testid="stRadioOption"][data-selected="true"] p{color:#fff!important}
-[data-testid="stRadioOption"] p{font-size:.85rem!important;font-weight:700}
+[data-testid="stRadioOption"] p{font-size:.85rem!important;font-weight:700;color:#1d2a20!important}
+[data-testid="stRadioOption"][data-selected="true"] p{color:#fff!important}
 [data-testid="stToolbar"],[data-testid="stAppDeployButton"],.stAppDeployButton,[data-testid="stDecoration"]{display:none!important}
 [data-testid="stExpander"]{border-radius:18px!important;border:1px solid #e3ebe0!important;background:#fff}
 [data-testid="stCameraInput"],[data-testid="stFileUploader"] section{border-radius:20px}
