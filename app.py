@@ -1,4 +1,4 @@
-import io, json
+import io, json, random
 from datetime import date
 import streamlit as st
 import barcode
@@ -89,13 +89,16 @@ if "goto" in S: S.page = S.pop("goto")
 ui.hero()
 st.write("")
 PAGES = ["Scan", "Result", "Swaps", "Closet", "Points", "Profile"]
-st.radio("Navigate", PAGES, key="page", horizontal=True, label_visibility="collapsed")
+NAV_ICON = {"Scan": "📷", "Result": "🌍", "Swaps": "♻️", "Closet": "👚", "Points": "🌿", "Profile": "👤"}
+st.radio("Navigate", PAGES, key="page", horizontal=True, label_visibility="collapsed", format_func=lambda p: f"{NAV_ICON[p]} {p}")
 st.write("")
 
 # ================================================================ SCAN
 if S.page == "Scan":
     if "scanmode_next" in S:
         S.scanmode = S.pop("scanmode_next")
+    if "bsrc_next" in S:
+        S.bsrc = S.pop("bsrc_next")
     if not S.onboarded:
         ui.html('<div class="card soft"><div class="h">👋 Welcome to SustainStyle</div><div class="li"><b>1</b><span>Scan the barcode on the price tag, or photograph the care label inside the garment.</span></div>'
                 '<div class="li"><b>2</b><span>See its real footprint: carbon, water, chemicals, workers and how long it will last.</span></div>'
@@ -105,10 +108,14 @@ if S.page == "Scan":
     hello = f", {S.username}" if S.username else ""
     ui.html(f'<div style="text-align:center;margin-top:6px"><div class="h" style="font-size:1.5rem">Shopping today{hello}?</div>'
             '<div class="mut">Scan the tag, read the care label, or search. We show the real impact before you buy.</div></div>')
-    ui.html(f'<div class="scanbox">{ui.SCANNER}</div>')
-    ui.html('<div class="steps"><div class="step"><i>📷</i>Scan the tag</div><div class="step"><i>🌍</i>See the impact</div><div class="step"><i>🌱</i>Pick greener</div></div>')
-    mode = st.radio("How", ["Scan barcode", "Read care label", "Type number", "Search", "Enter details"],
-                    horizontal=True, label_visibility="collapsed", key="scanmode")
+    if st.button("Scan now", key="scan_now", icon=":material/photo_camera:"):
+        S.scanmode_next = "Scan barcode"; S.bsrc_next = "Live camera"; st.rerun()
+    if st.button("No tag handy? Try a demo scan →", key="demo_scan", type="tertiary"):
+        S.scanmode_next = "Scan barcode"; S.pending = random.choice([c for c, i in C.ITEMS.items() if i["condition"] == "New"])
+        S.pending_demo = True; st.rerun()
+    MODE_LABEL = {"Scan barcode": "📷 Barcode", "Read care label": "🏷️ Care label", "Type number": "⌨️ Type code",
+                  "Search": "🔎 Search", "Enter details": "✍️ Enter details"}
+    mode = st.radio("How", list(MODE_LABEL), horizontal=True, label_visibility="collapsed", key="scanmode", format_func=MODE_LABEL.get)
 
     if mode == "Scan barcode":
         src = st.radio("Source", ["Take / upload photo", "Live camera"], horizontal=True, label_visibility="collapsed", key="bsrc")
@@ -179,12 +186,14 @@ if S.page == "Scan":
         code = S.pending; it = C.ITEMS.get(code)
         st.success(f"Read barcode **{code}**")
         if it:
+            if S.get("pending_demo"): st.caption("Demo scan: a random catalogue item, so you can try the flow without a real tag. Demo scans don't earn points.")
             st.write(f"Found **{it['name']}** by {it['brand']}. Is this the item you're holding?")
             c1, c2 = st.columns(2)
             if c1.button("Yes, show score", use_container_width=True, type="primary"):
-                S.pending = None; open_item(it, "Scanned"); st.rerun()
+                demo = S.pop("pending_demo", False); S.pending = None
+                open_item(it, "Scanned", award=not demo); st.rerun()
             if c2.button("No, wrong item", use_container_width=True):
-                S.pending = None; st.rerun()
+                S.pending = None; S.pop("pending_demo", None); st.rerun()
         else:
             info = S.get("lookup", {}).get(code)
             if info is None:
@@ -289,8 +298,15 @@ elif S.page == "Result":
                 f'<span class="pill {sc["light"]}">{lab}</span></div>{ui.traffic(sc["light"])}</div>'
                 f'<div style="margin-top:10px"><span class="pill grey">Data confidence: {sc["confidence"]}</span>'
                 f'<span class="pill grey">{"✓ Catalogue data" if it.get("verified") else "From your inputs"}</span></div></div>')
+        c1, c2 = st.columns(2)
+        in_closet = it["code"] in S.closet
+        if c1.button("✓ In closet" if in_closet else "＋ Add to closet", use_container_width=True, disabled=in_closet):
+            S.closet[it["code"]] = it
+            if it.get("condition", "New") != "New": add_points(("preloved", it["code"]), 30, f"Chose pre-loved {it['name']}")
+            st.toast("Added to your closet"); st.rerun()
+        c2.button("Greener swaps →", type="primary", use_container_width=True, on_click=go, args=("Swaps",))
         cpw = f"Rs {it['price']/sc['wears']:.0f}" if it.get("price") else "–"
-        ui.html('<div class="sec">Footprint of this item</div>' + ui.tiles([
+        ui.html('<div class="sec">My eco impact: this item</div>' + ui.tiles([
             ("Carbon", fmt_kg(sc["co2"]) + " CO₂e", f"≈ {sc['km']} km in a petrol car"),
             ("Water", fmt_l(sc["water"]), f"≈ {sc['water_days']:,} days of drinking water"),
             ("Per wear", fmt_kg(sc["co2_wear"]) + " CO₂e", f"incl. washing: {it.get('care', S.care).lower()}"),
@@ -312,22 +328,22 @@ elif S.page == "Result":
             rows = "".join(f'<div class="li"><b>↗</b><span>{n}: <b>{s["grade"]} · {s["overall"]}</b> '
                            f'({s["overall"]-sc["overall"]:+d}), {fmt_kg(s["co2_wear"])} CO₂e per wear</span></div>' for n, s in alt)
             ui.html('<div class="sec">What if…</div><div class="card">' + rows + '</div>')
+        share = (f"I checked {it['name']} on SustainStyle: eco grade {sc['grade']} ({sc['overall']}/100), "
+                 f"{fmt_kg(sc['co2'])} CO2e to make. Check your clothes before you buy: https://1000496nikhilraimalanifa2.streamlit.app")
+        import urllib.parse as _u
+        ui.html('<div class="sec">Share my eco score</div>')
+        c1, c2 = st.columns(2)
+        c1.link_button("WhatsApp", "https://wa.me/?text=" + _u.quote(share), use_container_width=True, icon=":material/chat:")
+        c2.link_button("Post on X", "https://twitter.com/intent/tweet?text=" + _u.quote(share), use_container_width=True, icon=":material/share:")
         with st.expander("How we calculate this"):
             st.write("We estimate a cradle-to-store footprint: fibre production + spinning/weaving + dyeing & finishing "
                      "(using the electricity carbon intensity of the country it was made in) + sewing + transport, with ~15% production waste. "
-                     "Six pillars are scored 0–100 and weighted: Climate 27%, Chemicals & microplastics 18%, Water 15%, "
-                     "Circularity 15%, Workers 15%, Durability 10%. Grades: A 75+, B 60+, C 45+, D 30+, E below 30.")
+                     "Seven areas are scored 0–100 and weighted: Carbon impact 22%, Chemicals & microplastics 16%, Workers 15%, Water 13%, "
+                     "Materials 12%, Circularity 12%, Durability 10%. Grades: A 75+, B 60+, C 45+, D 30+, E below 30.")
             st.write("Worker welfare can only be scored from independent certifications. With none, we score it as unverified (35/100). "
                      "Certifications that can't apply to the material (e.g. GOTS on polyester) are ignored.")
             st.caption("Factors are rounded estimates within ranges published by Textile Exchange, the Higg MSI, WRAP and IEA grid data. "
                        "They're for comparing options, not certified product footprints.")
-        c1, c2 = st.columns(2)
-        in_closet = it["code"] in S.closet
-        if c1.button("✓ In closet" if in_closet else "＋ Add to closet", use_container_width=True, disabled=in_closet):
-            S.closet[it["code"]] = it
-            if it.get("condition", "New") != "New": add_points(("preloved", it["code"]), 30, f"Chose pre-loved {it['name']}")
-            st.toast("Added to your closet"); st.rerun()
-        c2.button("Greener swaps →", type="primary", use_container_width=True, on_click=go, args=("Swaps",))
 
 # ================================================================ SWAPS
 elif S.page == "Swaps":
@@ -337,7 +353,7 @@ elif S.page == "Swaps":
         st.button("Go to Scan", on_click=go, args=("Scan",), type="primary", use_container_width=True)
     else:
         sc = it["score"]
-        ui.html(f'<div class="sec" style="margin-top:4px">Better {it["garment"].lower()} options</div>'
+        ui.html(f'<div class="sec" style="margin-top:4px">Suggested alternatives: greener {it["garment"].lower()}s</div>'
                 f'<div class="mut">Compared with {it["name"]} ({sc["grade"]} · {sc["overall"]})</div>')
         only = st.toggle(f"Only within my budget (Rs {S.budget:,})", value=False)
         alts = C.alternatives(it, S.budget if only else None)
@@ -376,7 +392,7 @@ elif S.page == "Swaps":
 # ================================================================ CLOSET
 elif S.page == "Closet":
     items = list(S.closet.values())
-    ui.html('<div class="sec" style="margin-top:4px">My closet</div>')
+    ui.html('<div class="sec" style="margin-top:4px">My closet · My eco impact</div>')
     if not items:
         ui.html('<div class="card empty"><div class="e">👚</div><div class="h">Your closet is empty</div><div class="mut">Add items from their result page to track your wardrobe\'s footprint.</div></div>')
     else:

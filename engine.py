@@ -7,8 +7,8 @@ import math
 from data import (FIBRES, GARMENTS, DYEING, FINISHES, PRODUCTION, ORIGINS, CERTS, CONDITIONS,
                   CARE, CMT_KWH, TRANSPORT_KG, WASTE)
 
-WEIGHTS = dict(climate=0.27, water=0.15, chem=0.18, circ=0.15, labour=0.15, dur=0.10)
-PILLAR_NAMES = dict(climate="Climate", water="Water", chem="Chemicals & microplastics",
+WEIGHTS = dict(climate=0.22, materials=0.12, water=0.13, chem=0.16, circ=0.12, labour=0.15, dur=0.10)
+PILLAR_NAMES = dict(climate="Carbon impact", materials="Materials", water="Water", chem="Chemicals & microplastics",
                     circ="Circularity", labour="Workers", dur="Durability")
 BUILD = {"Lightweight / fast-fashion": 0.7, "Standard": 1.0, "Heavyweight / premium": 1.35}
 
@@ -91,6 +91,8 @@ def score(spec):
     # ---------------- pillars (0-100)
     P = {}
     P["climate"] = _log_score(co2 / w, 3.0, 45.0)
+    # Materials: how good the fibres themselves are (fibre carbon, chemistry, end-of-life, recycled content)
+    P["materials"] = _clamp(0.4 * _log_score(max(F["co2"], 0.6), 0.6, 38.0) + 0.3 * F["chem"] + 0.3 * F["circ"] + 10 * recycled)
     P["water"] = _log_score(max(water / w, 1), 50.0, 12000.0)
     chem = F["chem"] + dye["chem"] + sum(f["chem"] for f in fins) + sum(c.get("chem", 0) for c in C) - 20 * syn
     if s < 1: chem += 10                       # residues long since washed out; no new chemistry
