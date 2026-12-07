@@ -3,4 +3,5 @@ zxing-cpp>=2.2
 python-barcode>=0.15
 pillow
 numpy
-opencv-python-headless
+opencv-python
+rapidocr-onnxruntime>=1.2

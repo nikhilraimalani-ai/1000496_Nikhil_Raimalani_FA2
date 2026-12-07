@@ -60,7 +60,7 @@ header[data-testid="stHeader"]{background:transparent}
 .act b{margin-left:auto;color:var(--g7)}.act b.neg{color:var(--red)}
 .sec{font-weight:800;font-size:1.05rem;margin:22px 0 6px;letter-spacing:-.2px}
 /* scan hero graphic */
-.scanbox{position:relative;margin:14px auto 6px;width:210px;height:210px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 35% 30%,#46bb68,#1f7a3a);box-shadow:0 0 0 14px #e3f4e6,0 0 0 28px #f1faf2}
+.scanbox{position:relative;margin:44px auto 10px;width:210px;height:210px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 35% 30%,#46bb68,#1f7a3a);box-shadow:0 0 0 14px #e3f4e6,0 0 0 28px #f1faf2}
 .scanbox svg{width:92px;height:92px}
 .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:34px 0 8px}
 .step{background:#fff;border-radius:18px;padding:12px 6px;text-align:center;font-size:.78rem;font-weight:700;border:1px solid #e7ede4}.step i{display:block;font-style:normal;font-size:1.5rem;margin-bottom:4px}
@@ -82,6 +82,26 @@ div[role="radiogroup"]{gap:6px!important;flex-wrap:wrap}
 [data-testid="stCameraInput"],[data-testid="stFileUploader"] section{border-radius:20px}
 [data-testid="stForm"]{border-radius:22px;border:1px solid #e3ebe0;background:#fff}
 [data-testid="stAlert"]{border-radius:16px}
+/* v2 components */
+.score{flex-wrap:nowrap}.score>div:nth-child(2){flex:1;min-width:0}
+@media (max-width:380px){.ringwrap{width:108px;height:108px}.ringwrap svg{width:108px;height:108px}.ringwrap .num b{font-size:1.9rem}.grade{font-size:3.1rem}.light i{width:17px;height:17px}.light{padding:7px;gap:5px}}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
+.tilebox{background:#fff;border:1px solid #e7ede4;border-radius:18px;padding:12px 14px}
+.tilebox .k{font-size:.75rem;color:var(--mut);font-weight:700;text-transform:uppercase;letter-spacing:.4px}
+.tilebox .v{font-size:1.45rem;font-weight:800;line-height:1.15;margin-top:2px}
+.tilebox .s{font-size:.76rem;color:var(--mut)}
+.stack{display:flex;height:16px;border-radius:99px;overflow:hidden;margin:8px 0 10px}
+.stack span{display:block;height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:.78rem;color:var(--mut)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.li{display:flex;gap:10px;padding:9px 0;border-bottom:1px dashed #e3ebe0;font-size:.9rem;line-height:1.35}.li:last-child{border:0}
+.li b{flex:none}
+.brand{font-size:.72rem;font-weight:800;color:var(--g7);text-transform:uppercase;letter-spacing:.6px}
+.gpill{display:inline-grid;place-items:center;min-width:44px;height:44px;border-radius:14px;font-weight:800;font-size:1.2rem;color:#fff;flex:none}
+.gpill.green{background:linear-gradient(135deg,#46bb68,#1f7a3a)}.gpill.yellow{background:linear-gradient(135deg,#f2b640,#e08a10)}.gpill.red{background:linear-gradient(135deg,#ec6a58,#c63a2a)}
+.cmp{width:100%;border-collapse:collapse;font-size:.85rem}.cmp td,.cmp th{padding:7px 6px;border-bottom:1px solid #edf1ea;text-align:center}.cmp td:first-child,.cmp th:first-child{text-align:left;color:var(--mut)}
+.cmp .win{color:var(--g7);font-weight:800}
+.empty{text-align:center;padding:26px 10px}.empty .e{font-size:2.6rem}
 </style>
 """
 
@@ -89,7 +109,8 @@ LEAF = '<svg class="leaf" viewBox="0 0 64 64" fill="none"><path d="M10 54C10 28 
 SCANNER = ('<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round">'
            '<path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/>'
            '<path d="M7 9v6M10 9v6M13 9v6M16 9v6" stroke-width="1.5"/></svg>')
-ICON = {"T-shirt": "👕", "Jeans": "👖", "Hoodie": "🧥", "Shirt": "👔"}
+from data import GARMENTS
+ICON = {k: v["icon"] for k, v in GARMENTS.items()}
 
 def inject():
     st.markdown(CSS, unsafe_allow_html=True)
@@ -123,8 +144,28 @@ def ring(v, light):
 def traffic(light):
     return ('<div class="light">' + "".join(f'<i class="{c} {"on" if c==light else ""}"></i>' for c in ("red", "yellow", "green")) + '</div>')
 
-def item_card(it, extra=""):
-    comp = " · ".join(f"{int(p)}% {f}" for f, p in it["composition"].items())
-    tag = '<span class="pill neutral">♻️ Pre-loved</span>' if it["condition"] == "pre-loved" else ""
-    html(f'<div class="card"><div class="row"><div class="tile">{ICON.get(it["category"], "👚")}</div>'
-         f'<div class="grow"><div class="h">{it["name"]}</div><div class="mut">Rs {it["price"]} · {comp}</div>{tag}</div></div>{extra}</div>')
+def comp_str(comp):
+    return " · ".join(f"{int(p)}% {f}" for f, p in comp.items())
+
+def item_card(it, extra="", show_grade=False):
+    cond = it.get("condition", "New")
+    tag = f'<span class="pill neutral">♻️ {cond.split(" /")[0]}</span>' if cond != "New" else ""
+    sc = it.get("score")
+    g = f'<div class="gpill {sc["light"]}">{sc["grade"]}</div>' if (show_grade and sc) else ""
+    brand = f'<div class="brand">{it["brand"]}</div>' if it.get("brand") else ""
+    price = f'Rs {it["price"]:,} · ' if it.get("price") else ""
+    html(f'<div class="card"><div class="row"><div class="tile">{ICON.get(it["garment"], "👚")}</div>'
+         f'<div class="grow">{brand}<div class="h">{it["name"]}</div><div class="mut">{price}{comp_str(it["comp"])}</div>{tag}</div>{g}</div>{extra}</div>')
+
+def tiles(items):
+    return '<div class="tiles">' + "".join(f'<div class="tilebox"><div class="k">{k}</div><div class="v">{v}</div><div class="s">{sub}</div></div>' for k, v, sub in items) + '</div>'
+
+STACK_COL = {"Material": "#2e9d4f", "Fabric": "#8a6a45", "Dyeing": "#3b82c4", "Sewing": "#e59a1c", "Transport": "#9aa59c"}
+def stack(parts):
+    t = sum(parts.values()) or 1
+    bar = "".join(f'<span style="width:{v/t*100:.1f}%;background:{STACK_COL[k]}"></span>' for k, v in parts.items() if v > 0)
+    leg = "".join(f'<span><i style="background:{STACK_COL[k]}"></i>{k} {v/t*100:.0f}%</span>' for k, v in parts.items() if v > 0)
+    return f'<div class="stack">{bar}</div><div class="legend">{leg}</div>'
+
+def bullets(rows, icon):
+    return "".join(f'<div class="li"><b>{icon}</b><span>{r}</span></div>' for r in rows)
