@@ -2,7 +2,7 @@
 
 SustainStyle tells you how sustainable a piece of clothing is before you buy it. You scan the tag or photograph the care label, and the app shows the item's environmental impact, suggests greener options of the same type, and rewards better choices with GreenPoints.
 
-**Try the app:** https://1000496nikhilraimalanifa2.streamlit.app
+**StreamLit Link:** https://1000496nikhilraimalanifa2.streamlit.app
 
 ## How it works
 
