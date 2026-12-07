@@ -60,8 +60,8 @@ header[data-testid="stHeader"]{background:transparent}
 .act b{margin-left:auto;color:var(--g7)}.act b.neg{color:var(--red)}
 .sec{font-weight:800;font-size:1.05rem;margin:22px 0 6px;letter-spacing:-.2px}
 /* scan hero graphic */
-.scanbox{position:relative;margin:44px auto 10px;width:210px;height:210px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 35% 30%,#46bb68,#1f7a3a);box-shadow:0 0 0 14px #e3f4e6,0 0 0 28px #f1faf2}
-.scanbox svg{width:92px;height:92px}
+.scanbox{position:relative;margin:40px auto 8px;width:160px;height:160px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 35% 30%,#46bb68,#1f7a3a);box-shadow:0 0 0 14px #e3f4e6,0 0 0 28px #f1faf2}
+.scanbox svg{width:72px;height:72px}
 .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:34px 0 8px}
 .step{background:#fff;border-radius:18px;padding:12px 6px;text-align:center;font-size:.78rem;font-weight:700;border:1px solid #e7ede4}.step i{display:block;font-style:normal;font-size:1.5rem;margin-bottom:4px}
 /* streamlit widgets */

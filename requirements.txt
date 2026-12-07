@@ -5,3 +5,4 @@ pillow
 numpy
 opencv-python
 rapidocr-onnxruntime>=1.2
+streamlit-js-eval>=0.1.7

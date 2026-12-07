@@ -1,4 +1,4 @@
-import io
+import io, json
 from datetime import date
 import streamlit as st
 import barcode
@@ -11,6 +11,10 @@ from data import FIBRES, GARMENTS, DYEING, FINISHES, PRODUCTION, ORIGINS, CERTS,
 from engine import score, grade, PILLAR_NAMES, WEIGHTS, BUILD
 from scanner import decode, checksum_ok
 import label
+try:
+    from streamlit_js_eval import streamlit_js_eval
+except Exception:          # persistence is optional
+    streamlit_js_eval = None
 
 st.set_page_config(page_title="SustainStyle", page_icon="🌿", layout="centered", initial_sidebar_state="collapsed")
 ui.inject()
@@ -19,12 +23,18 @@ ui.inject()
 S = st.session_state
 for k, v in dict(page="Scan", item=None, pts=0, log=[], awarded=set(), redeemed=set(), scans=set(), days=set(),
                  budget=2500, last_reward=None, pending=None, closet={}, draft=None, draft_id=0,
-                 username="", care="Cold wash, line dry").items():
+                 username="", care="Cold wash, line dry", daily={}, recent=[], onboarded=False, loaded=False).items():
     S.setdefault(k, v)
 
 def go(p): S.goto = p
+CAPS = {"scan": 10, "swap": 5, "skip": 3, "preloved": 3}   # max rewarded actions per day (anti-farming)
 def add_points(key, pts, text):
     if key in S.awarded: return False
+    kind, today = key[0], str(date.today())
+    used = S.daily.setdefault(today, {}).get(kind, 0)
+    if kind in CAPS and used >= CAPS[kind]:
+        S.capped = kind; return False
+    S.daily[today][kind] = used + 1
     S.awarded.add(key); S.pts += pts; S.days.add(date.today())
     S.log.insert(0, dict(day=str(date.today()), text=text, pts=pts)); return True
 def streak():
@@ -36,11 +46,14 @@ def level():
     cur = max(i for i, (t, _) in enumerate(LEVELS) if S.pts >= t)
     return LEVELS[cur][1], LEVELS[cur][0], (LEVELS[cur + 1][0] if cur + 1 < len(LEVELS) else None)
 
-def open_item(it, source):
+def open_item(it, source, award=True):
     it = dict(it); it.setdefault("care", S.care)
     it["score"] = score(it)
-    S.item = it; S.scans.add(it["code"])
-    add_points(("scan", it["code"]), 10, f"{source} {it['name']}")
+    S.item = it
+    if award:                      # only real scans/label reads earn points, not browsing
+        S.scans.add(it["code"])
+        add_points(("scan", it["code"]), 10, f"{source} {it['name']}")
+    S.recent = [it] + [r for r in S.recent if r["code"] != it["code"]][:5]
     go("Result")
 
 def start_draft(d):
@@ -48,6 +61,28 @@ def start_draft(d):
 
 def fmt_kg(v): return f"{v:.1f} kg" if v >= 1 else f"{v*1000:.0f} g"
 def fmt_l(v): return f"{v/1000:.1f}k L" if v >= 1000 else f"{v:.0f} L"
+
+# ---------------------------------------------------------------- persistence (browser localStorage)
+LS_KEY = "sustainstyle_v1"
+def snapshot():
+    return json.dumps(dict(pts=S.pts, log=S.log[:60], awarded=[list(k) for k in S.awarded], redeemed=sorted(S.redeemed),
+                           scans=sorted(S.scans), days=sorted(str(d) for d in S.days), closet=S.closet, budget=S.budget,
+                           username=S.username, care=S.care, daily={k: v for k, v in S.daily.items() if k >= str(date.fromordinal(date.today().toordinal() - 2))},
+                           recent=S.recent[:6], onboarded=S.onboarded), separators=(",", ":"), default=str)
+def restore(d):
+    S.pts = int(d.get("pts", 0)); S.log = d.get("log", []); S.awarded = {tuple(k) for k in d.get("awarded", [])}
+    S.redeemed = set(d.get("redeemed", [])); S.scans = set(d.get("scans", [])); S.days = {date.fromisoformat(x) for x in d.get("days", [])}
+    S.closet = d.get("closet", {}); S.budget = int(d.get("budget", 2500)); S.username = d.get("username", "")
+    S.care = d.get("care", S.care) if d.get("care") in CARE else S.care; S.daily = d.get("daily", {}); S.recent = d.get("recent", [])
+    S.onboarded = bool(d.get("onboarded", False))
+if streamlit_js_eval and not S.loaded:
+    raw = streamlit_js_eval(js_expressions=f"localStorage.getItem('{LS_KEY}') || '{{}}'", key="ls_load")
+    if raw is not None:
+        try:
+            if raw and raw != "{}": restore(json.loads(raw))
+        except Exception:
+            pass
+        S.loaded = True; S.last_saved = snapshot()
 
 # ---------------------------------------------------------------- header + nav
 if "goto" in S: S.page = S.pop("goto")
@@ -61,6 +96,12 @@ st.write("")
 if S.page == "Scan":
     if "scanmode_next" in S:
         S.scanmode = S.pop("scanmode_next")
+    if not S.onboarded:
+        ui.html('<div class="card soft"><div class="h">👋 Welcome to SustainStyle</div><div class="li"><b>1</b><span>Scan the barcode on the price tag, or photograph the care label inside the garment.</span></div>'
+                '<div class="li"><b>2</b><span>See its real footprint: carbon, water, chemicals, workers and how long it will last.</span></div>'
+                '<div class="li"><b>3</b><span>Pick a greener swap or skip the buy, and earn GreenPoints.</span></div></div>')
+        if st.button("Get started", type="primary", use_container_width=True):
+            S.onboarded = True; st.rerun()
     hello = f", {S.username}" if S.username else ""
     ui.html(f'<div style="text-align:center;margin-top:6px"><div class="h" style="font-size:1.5rem">Shopping today{hello}?</div>'
             '<div class="mut">Scan the tag, read the care label, or search. We show the real impact before you buy.</div></div>')
@@ -70,12 +111,14 @@ if S.page == "Scan":
                     horizontal=True, label_visibility="collapsed", key="scanmode")
 
     if mode == "Scan barcode":
-        src = st.radio("Source", ["Camera", "Upload photo"], horizontal=True, label_visibility="collapsed", key="bsrc")
-        f = st.camera_input("Point at the barcode") if src == "Camera" else st.file_uploader("Photo of the barcode", type=["png", "jpg", "jpeg", "webp"], key="bup")
-        st.caption("Tip: fill at least half the frame with the bars, in good light.")
+        src = st.radio("Source", ["Take / upload photo", "Live camera"], horizontal=True, label_visibility="collapsed", key="bsrc")
+        f = st.camera_input("Point at the barcode") if src == "Live camera" else st.file_uploader("Photo of the barcode", type=["png", "jpg", "jpeg", "webp"], key="bup")
+        st.caption("On a phone, “Take / upload photo” opens your rear camera. Fill at least half the frame with the bars, in good light.")
         if f is not None:
             try:
-                img = Image.open(io.BytesIO(f.getvalue())); img.load(); res = decode(img)
+                img = Image.open(io.BytesIO(f.getvalue())); img.load()
+                img.thumbnail((2000, 2000))          # phone photos can be 12+ MP; keep decoding fast
+                res = decode(img)
             except Exception:
                 res = None
             if res: S.pending = res[0]
@@ -93,8 +136,8 @@ if S.page == "Scan":
         if not label.ocr_available():
             st.warning("Label reading isn't available on this server. Use “Enter details” instead.")
         else:
-            src = st.radio("Source", ["Camera", "Upload photo"], horizontal=True, label_visibility="collapsed", key="lsrc")
-            f = st.camera_input("Point at the care label") if src == "Camera" else st.file_uploader("Photo of the care label", type=["png", "jpg", "jpeg", "webp"], key="lup")
+            src = st.radio("Source", ["Take / upload photo", "Live camera"], horizontal=True, label_visibility="collapsed", key="lsrc")
+            f = st.camera_input("Point at the care label") if src == "Live camera" else st.file_uploader("Photo of the care label", type=["png", "jpg", "jpeg", "webp"], key="lup")
             if f is not None:
                 key = hash(f.getvalue())
                 if S.get("ocr_key") != key:
@@ -130,7 +173,7 @@ if S.page == "Scan":
         for it in res[:12]:
             ui.item_card(it, show_grade=True)
             if st.button("View score", key=f"s-{it['code']}", use_container_width=True):
-                open_item(it, "Looked up"); st.rerun()
+                open_item(it, "Looked up", award=False); st.rerun()
 
     if mode in ("Scan barcode", "Type number") and S.pending:
         code = S.pending; it = C.ITEMS.get(code)
@@ -208,6 +251,14 @@ if S.page == "Scan":
                           price=int(price), verified=False, custom=True)
                 S.draft = None; S.pending_name = None
                 open_item(it, "Scored"); st.rerun()
+
+    if S.recent and mode != "Enter details":
+        ui.html('<div class="sec">Recently checked</div>')
+        for r in S.recent[:3]:
+            c1, c2 = st.columns([4, 1])
+            with c1: ui.item_card(r, show_grade=True)
+            if c2.button("Open", key=f"rec-{r['code']}", use_container_width=True):
+                S.item = r; go("Result"); st.rerun()
 
     with st.expander("🧪 Demo kit: test barcodes & a sample care label"):
         st.caption("Open this on a second screen (or print it) and scan with your phone.")
@@ -315,7 +366,7 @@ elif S.page == "Swaps":
                 S.last_reward = f"Great swap! +{pts} GreenPoints and {a['name']} added to your closet." if got else "You already got points for this swap."
                 go("Points"); st.rerun()
             if c2.button("Details", key=f"det-{a['code']}", use_container_width=True):
-                open_item(a, "Viewed"); st.rerun()
+                open_item(a, "Viewed", award=False); st.rerun()
         st.write("")
         if st.button("⏳ Pause: skip buying this for now", use_container_width=True):
             got = add_points(("skip", it["code"]), 40, f"Skipped buying {it['name']}")
@@ -359,6 +410,8 @@ elif S.page == "Closet":
 elif S.page == "Points":
     if S.last_reward:
         st.success("🎉 " + S.last_reward); S.last_reward = None
+    if S.get("capped"):
+        st.info(f"Daily limit reached for '{S.pop('capped')}' points. Come back tomorrow, the action still counts for your closet.")
     lv, lo, hi = level()
     pct = int(min(1.0, (S.pts - lo) / (hi - lo)) * 100) if hi else 100
     nxt = f"{hi - S.pts} to next level" if hi else "Top level"
@@ -384,7 +437,8 @@ elif S.page == "Points":
         done = i in S.redeemed
         if st.button(f"{n} — {c} pts" + (" (redeemed)" if done else ""), key=f"r{i}", disabled=done or S.pts < c, use_container_width=True):
             S.pts -= c; S.redeemed.add(i); S.log.insert(0, dict(day=str(date.today()), text=f"Redeemed {n}", pts=-c)); st.rerun()
-    st.caption("Points are only awarded once per item and action, so they can't be farmed.")
+    st.caption("Points are awarded once per item and action, with daily limits (10 scans, 5 swaps, 3 skips), so they can't be farmed. "
+               "Rewards are demo placeholders in this prototype: no real trees or vouchers yet.")
 
 # ================================================================ PROFILE
 elif S.page == "Profile":
@@ -401,9 +455,33 @@ elif S.page == "Profile":
         st.write("Sources for the factors: Textile Exchange Materials Market Report and Preferred Fiber data; Higg Materials "
                  "Sustainability Index summaries; WRAP Valuing Our Clothes; Quantis Measuring Fashion; IEA / Ember electricity "
                  "carbon intensity. Values are rounded estimates for comparison.")
+    with st.expander("Data behind the score"):
+        import pandas as pd
+        st.caption("Per kg of fibre. Chemicals and circularity are 0–100 (higher is better).")
+        st.dataframe(pd.DataFrame([dict(Fibre=k, **{"kg CO₂e": v["co2"], "Water (L)": v["water"], "Chemicals": v["chem"], "Circularity": v["circ"], "Durability ×": v["dur"]})
+                                   for k, v in FIBRES.items()]), hide_index=True, use_container_width=True)
+        st.caption("Factory electricity (kg CO₂e per kWh)")
+        st.dataframe(pd.DataFrame([dict(Country=k, **{"kg CO₂e/kWh": v}) for k, v in ORIGINS.items()]), hide_index=True, use_container_width=True)
+    with st.expander("Backup & restore"):
+        st.download_button("⬇️ Download my data", snapshot(), file_name="sustainstyle_backup.json", mime="application/json", use_container_width=True)
+        up = st.file_uploader("Restore from a backup file", type=["json"], key="restore")
+        if up is not None and st.button("Restore", use_container_width=True):
+            try:
+                restore(json.loads(up.getvalue().decode())); st.success("Restored."); st.rerun()
+            except Exception:
+                st.error("That file isn't a valid SustainStyle backup.")
     with st.expander("Privacy"):
-        st.write("Photos are processed in memory to read the barcode or label and are not stored. Your closet and points "
-                 "live only in this browser session.")
+        st.write("Photos are processed in memory to read the barcode or label and are never stored. Your closet and points "
+                 "are saved only in this browser (local storage) — nothing is sent to a server or shared.")
     if st.button("Reset my data", use_container_width=True):
-        for k in list(S.keys()): del S[k]
-        st.rerun()
+        for k in list(S.keys()):
+            if k not in ("loaded",): del S[k]
+        if streamlit_js_eval: streamlit_js_eval(js_expressions=f"localStorage.removeItem('{LS_KEY}')", key="ls_clear")
+        S.wiped = True; st.rerun()
+
+# ---------------------------------------------------------------- autosave
+if streamlit_js_eval and S.get("loaded"):
+    snap = snapshot()
+    if snap != S.get("last_saved"):
+        streamlit_js_eval(js_expressions=f"localStorage.setItem('{LS_KEY}', {json.dumps(snap)}); 1", key=f"ls_save_{abs(hash(snap)) % 10**9}")
+        S.last_saved = snap
